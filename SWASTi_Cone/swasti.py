@@ -143,7 +143,7 @@ class swasti:
                     key_ = key_.strip()
                     value_ = value_.strip()
                 # Try to cast to float or int if numeric
-                    if value_.replace('.', '', 1).isdigit():
+                    if value_.lstrip('+-').replace('.', '', 1).isdigit():
                         if '.' in value_:value_ = float(value_)
                         else:value_ = int(value_)
                     current_dict_[key_] = value_
