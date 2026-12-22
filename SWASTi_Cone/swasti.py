@@ -14,23 +14,34 @@ from astropy.io import fits
 from astropy.coordinates import SkyCoord
 from bs4 import BeautifulSoup
 from datetime import datetime, timedelta
-from numba import njit
+from numba import njit, prange
 from scipy import interpolate
 from sunpy.coordinates import frames
 from sunpy.coordinates.sun import carrington_rotation_time
 
 warnings.filterwarnings("ignore")
 
-@njit
+@njit(parallel=True, fastmath=True)
 def Compute_MinAngularDistance(t, p, clf_th, clf_phi):
-    cth = [clf_th[j]*np.pi/180. for j in range(len(clf_th))]
-    cph = [clf_phi[j]*np.pi/180. for j in range(len(clf_phi))]
-    csth = [np.sin(t)*np.sin(cth[j]) + np.cos(t)*np.cos(cth[j])*np.cos(p - cph[j]) for j in range(len(cth))]
-    ang  = np.zeros(len(csth))
-    for i in range(len(csth)):
-        if csth[i] > 1.0: ang[i] = np.arccos(1.0)
-        else: ang[i] = np.arccos(csth[i])
-    return np.min(ang)
+    n = len(clf_th)
+    angs = np.empty(n, dtype=np.float64)
+    sin_t = np.sin(t)
+    cos_t = np.cos(t)
+    pi_div_180 = np.pi / 180.0
+    
+    for j in prange(n):
+        cth_j = clf_th[j] * pi_div_180
+        cph_j = clf_phi[j] * pi_div_180
+        
+        csth = sin_t * np.sin(cth_j) + cos_t * np.cos(cth_j) * np.cos(p - cph_j)
+        
+        if csth > 1.0:
+            csth = 1.0
+            
+        angs[j] = np.arccos(csth)
+        
+    return np.min(angs)
+	
 def Compute_WSAVelocity(WSA_Param_dict, d_2D, f_2D):
         v0 = WSA_Param_dict['SWTI_WSA_VMIN']
         v1 = WSA_Param_dict['SWTI_WSA_VMAX']
